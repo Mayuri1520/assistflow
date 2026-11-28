@@ -1,0 +1,27 @@
+services:
+  api:
+    volumes:
+      - ./app:/app/app
+      - ./api:/app/api
+      - ./core:/app/core
+      - ./domain:/app/domain
+      - ./repositories:/app/repositories
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  worker:
+    volumes:
+      - ./app:/app/app
+      - ./core:/app/core
+      - ./domain:/app/domain
+      - ./repositories:/app/repositories
+      - ./worker:/app/worker
+
+  tests:
+    volumes:
+      - ./app:/app/app
+      - ./api:/app/api
+      - ./core:/app/core
+      - ./domain:/app/domain
+      - ./repositories:/app/repositories
+      - ./tests:/app/tests
+      - ./worker:/app/worker
