@@ -40,6 +40,7 @@ export default function App() {
   const [nextCursor, setNextCursor] = useState(null);
   const [statusFilter, setStatusFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
+  const [onlyMine, setOnlyMine] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [comments, setComments] = useState([]);
@@ -95,6 +96,7 @@ export default function App() {
       const params = new URLSearchParams({ limit: "20" });
       if (statusFilter) params.set("status", statusFilter);
       if (priorityFilter) params.set("priority", priorityFilter);
+      if (onlyMine && me.role === "agent") params.set("assignee_id", me.id);
       if (cursor) params.set("cursor", cursor);
       try {
         const data = await apiRequest(`/api/v1/tickets?${params.toString()}`);
@@ -104,7 +106,7 @@ export default function App() {
         setError(err.message);
       }
     },
-    [me, statusFilter, priorityFilter]
+    [me, statusFilter, priorityFilter, onlyMine]
   );
 
   const loadTicketDetail = useCallback(async (ticketId) => {
@@ -521,6 +523,15 @@ export default function App() {
                 <option value="medium">medium</option>
                 <option value="low">low</option>
               </select>
+              {me.role === "agent" && (
+                <button
+                  type="button"
+                  className={`btn btn-sm ${onlyMine ? "" : "btn-secondary"}`}
+                  onClick={() => setOnlyMine((v) => !v)}
+                >
+                  {onlyMine ? "My Claimed ✓" : "My Claimed"}
+                </button>
+              )}
             </div>
 
             <div className="ticket-list">
@@ -534,6 +545,15 @@ export default function App() {
                   <div className="meta-row">
                     <span className={`badge ${t.status}`}>{t.status}</span>
                     <span className={`badge ${t.priority}`}>{t.priority}</span>
+                    {t.assignee_id ? (
+                      <span className={`badge ${t.assignee_id === me.id ? "live" : ""}`}>
+                        {t.assignee_id === me.id
+                          ? "claimed: me"
+                          : `agent: ${t.assignee_id.slice(0, 6)}`}
+                      </span>
+                    ) : (
+                      <span className="badge">unassigned</span>
+                    )}
                     {t.triage?.category && (
                       <span className="badge">{t.triage.category}</span>
                     )}
@@ -583,6 +603,17 @@ export default function App() {
                         priority: {selectedTicket.priority}
                       </span>
                       <span className="badge">v{selectedTicket.version}</span>
+                      {selectedTicket.assignee_id ? (
+                        <span
+                          className={`badge ${selectedTicket.assignee_id === me.id ? "live" : ""}`}
+                        >
+                          {selectedTicket.assignee_id === me.id
+                            ? "assigned: me"
+                            : `assigned: ${selectedTicket.assignee_id.slice(0, 8)}`}
+                        </span>
+                      ) : (
+                        <span className="badge">unassigned</span>
+                      )}
                       <span className="mono">{selectedTicket.id.slice(0, 8)}</span>
                     </div>
                   </div>
@@ -635,15 +666,23 @@ export default function App() {
                         Claim Ticket
                       </button>
                     )}
-                    {(NEXT_STATUSES[selectedTicket.status] || []).map((st) => (
-                      <button
-                        key={st}
-                        className="btn btn-secondary"
-                        onClick={() => handleStatusChange(st)}
-                      >
-                        Move to {st}
-                      </button>
-                    ))}
+                    {(me.role === "admin" || selectedTicket.assignee_id === me.id) &&
+                      (NEXT_STATUSES[selectedTicket.status] || []).map((st) => (
+                        <button
+                          key={st}
+                          className="btn btn-secondary"
+                          onClick={() => handleStatusChange(st)}
+                        >
+                          Move to {st}
+                        </button>
+                      ))}
+                    {me.role === "agent" &&
+                      selectedTicket.assignee_id &&
+                      selectedTicket.assignee_id !== me.id && (
+                        <span className="badge">
+                          Claimed by another agent ({selectedTicket.assignee_id.slice(0, 8)})
+                        </span>
+                      )}
                     <button
                       className="btn"
                       onClick={handleSuggestedReply}
